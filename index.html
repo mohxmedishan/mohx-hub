@@ -228,6 +228,19 @@ h1:active { transform: translate(3px,3px); text-shadow: calc(.045em - 3px) calc(
 @media (prefers-reduced-motion: reduce) {
   .wordmark, .tag, .btn, .card, h1 { transform: none !important; }
 }
+
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--red-bright);
+    color: var(--ink);
+    transform: translate(3px, 3px);
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+}
+.btn:active {
+  transform: translate(var(--shadow), var(--shadow));
+  box-shadow: 0 0 0 var(--ink);
+}
 </style>
 </head>
 <body>
@@ -309,6 +322,18 @@ h1:active { transform: translate(3px,3px); text-shadow: calc(.045em - 3px) calc(
     });
   });
 })();
+</script>
+
+<script>
+{
+  let topZ = 10;
+  document.querySelector('.cards').style.isolation = 'isolate'; // keeps cards under the intro fade
+  document.querySelectorAll('.card').forEach(card => {
+    const raise = () => { card.style.zIndex = ++topZ; };
+    card.addEventListener('mouseenter', raise);
+    card.addEventListener('focusin', raise);
+  });
+}
 </script>
 </body>
 </html>
