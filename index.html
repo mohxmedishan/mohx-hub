@@ -66,13 +66,6 @@ nav { display: flex; gap: 16px; }
 }
 .btn-primary { background: var(--red); color: var(--white); box-shadow: var(--shadow) var(--shadow) 0 var(--ink), var(--glow); }
 /* Black text on bright red keeps AA contrast (white would not) */
-.btn:hover {
-  background: var(--red-bright);
-  color: var(--ink);
-  transform: translate(3px, 3px);
-  box-shadow: 3px 3px 0 var(--ink);
-}
-.btn:active { transform: translate(var(--shadow), var(--shadow)); box-shadow: 0 0 0 var(--ink); }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 5px; }
 
 main {
@@ -172,21 +165,12 @@ dialog p { margin-bottom: 24px; }
   padding-bottom: 8px;
   margin-bottom: 12px;
 }
-.card:hover, .card:focus-within {
-  z-index: 5;
-  transform: translate(-3px, -3px);
-  box-shadow: 8px 8px 0 var(--ink);
-}
-.card:active { transform: translate(3px, 3px); box-shadow: 3px 3px 0 var(--ink); }
-
 @media (min-width: 421px) {
   .cards { gap: 0; }
   .card { width: 84%; }
   .card + .card { margin-top: -20px; }
   .card:nth-child(2) { margin-left: 8%; z-index: 2; }
   .card:nth-child(3) { margin-left: 16%; z-index: 3; }
-  /* repeated so hover and focus still win over the stacking order */
-  .card:nth-child(n):hover, .card:nth-child(n):focus-within { z-index: 5; }
 }
 
 @media (min-width: 900px) {
@@ -198,8 +182,51 @@ dialog p { margin-bottom: 24px; }
   h1 { font-size: clamp(4rem, 11vw, 10rem); }
 }
 
+
+/* Motion system: hover lifts 2px, press sinks 3px */
+.wordmark, .tag, .btn, .card, h1 {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms cubic-bezier(.2,0,0,1),
+              box-shadow 160ms cubic-bezier(.2,0,0,1),
+              text-shadow 160ms cubic-bezier(.2,0,0,1),
+              background-color 160ms ease, color 160ms ease;
+}
+/* Wider hit area stops flicker when an element moves under the pointer */
+.wordmark::after, .tag::after, .btn::after, .card::after, h1::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.btn, .card { --s: 6px; }
+.tag { --s: 4px; font: 700 1rem/1.5 "Space Grotesk", system-ui, sans-serif; text-transform: uppercase; cursor: pointer; }
+.btn, .card, .tag { box-shadow: var(--s) var(--s) 0 var(--ink); }
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  line-height: 1;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+@media (hover: hover) {
+  .btn:hover, .tag:hover, .card:hover { transform: translate(-2px,-2px); box-shadow: calc(var(--s) + 2px) calc(var(--s) + 2px) 0 var(--ink); }
+  .btn:hover { background: var(--red-bright); color: var(--ink); }
+  .wordmark:hover { transform: translate(-2px,-2px); text-shadow: 4px 4px 0 var(--ink); }
+  h1:hover { transform: translate(-2px,-2px); text-shadow: calc(.045em + 2px) calc(.045em + 2px) 0 var(--ink); }
+  .card:nth-child(n):hover { z-index: 5; }
+}
+.card:nth-child(n):focus-within { z-index: 5; transform: translate(-2px,-2px); box-shadow: 8px 8px 0 var(--ink); }
+
+.btn:active, .tag:active, .card:nth-child(n):active { transform: translate(3px,3px); box-shadow: calc(var(--s) - 3px) calc(var(--s) - 3px) 0 var(--ink); }
+.wordmark:active { transform: translate(1px,1px); text-shadow: 1px 1px 0 var(--ink); }
+h1:active { transform: translate(3px,3px); text-shadow: calc(.045em - 3px) calc(.045em - 3px) 0 var(--ink); }
+
 @media (prefers-reduced-motion: reduce) {
-  .card:hover, .card:focus-within, .card:active { transform: none; }
+  .wordmark, .tag, .btn, .card, h1 { transform: none !important; }
 }
 </style>
 </head>
@@ -216,7 +243,7 @@ dialog p { margin-bottom: 24px; }
 
 <main>
   <div class="hero-copy">
-    <span class="tag">Preview v0.1.3</span>
+    <button class="tag" type="button">Preview v0.1.3</button>
     <h1><span>Mohx</span> <span>Hub</span></h1>
     <p class="subhead">Your personal vault for media and files, organized in one place and backed up off your phone. Uploads aren’t open in this preview yet.</p>
     <p id="status" role="status">You’re browsing as a guest.</p>
@@ -270,6 +297,9 @@ dialog p { margin-bottom: 24px; }
 
   const modal = document.getElementById('modal');
   const status = document.getElementById('status');
+  document.querySelector('.tag').addEventListener('click', () => {
+    status.textContent = 'Preview v0.1.3: uploads aren’t open yet.';
+  });
   document.querySelectorAll('[data-mode]').forEach(button => {
     button.addEventListener('click', () => {
       const mode = button.dataset.mode;
