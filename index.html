@@ -241,6 +241,33 @@ h1:active { transform: translate(3px,3px); text-shadow: calc(.045em - 3px) calc(
   transform: translate(var(--shadow), var(--shadow));
   box-shadow: 0 0 0 var(--ink);
 }
+
+/* v0.1.5: card stack position */
+@media (min-width: 900px) {
+  main { padding-right: clamp(16px, 4vw, 48px); } /* lines up with the header buttons */
+  .cards { justify-self: end; max-width: 520px; }
+}
+
+/* v0.1.5: cards */
+.cards .card { transition: transform 180ms ease, box-shadow 180ms ease; }
+.cards .card::after { inset: -6px; } /* smaller hit area, so neighbors don't steal hover */
+
+@media (hover: hover) {
+  .cards .card:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
+}
+/* focus and press share the lifted state, so nothing jumps on click */
+.cards .card:is(:focus-within, :active) { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
+
+/* v0.1.5: hero title, scale only */
+main h1 { transform-origin: left center; transition: transform 220ms ease; }
+@media (hover: hover) {
+  main h1:hover { transform: scale(1.03); text-shadow: .045em .045em 0 var(--ink); }
+}
+main h1:active { transform: scale(1.01); text-shadow: .045em .045em 0 var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  main h1, .cards .card { transform: none !important; transition: none !important; }
+}
 </style>
 </head>
 <body>
