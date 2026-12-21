@@ -271,6 +271,57 @@ header .wordmark:active { transform: scale(1.02); text-shadow: 2px 2px 0 var(--i
 @media (prefers-reduced-motion: reduce) {
   header .wordmark, .cards .card { transform: none !important; transition: none !important; }
 }
+
+/* Authentication modal */
+#auth { display: grid; gap: 16px; }
+#auth [hidden] { display: none !important; }
+#auth h2, #auth p { margin: 0; overflow-wrap: anywhere; }
+#auth-msg { border-left: 8px solid var(--red); padding-left: 12px; font-weight: 700; }
+#auth-msg:empty { display: none; }
+.field { display: flex; flex-wrap: wrap; gap: 6px 0; }
+.field label { width: 100%; font-weight: 700; }
+.field > input, .input-row input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--white);
+  border: 3px solid var(--ink);
+}
+.field input[aria-invalid="true"] { border-color: var(--red); box-shadow: 4px 4px 0 var(--red); }
+.input-row { display: flex; width: 100%; min-width: 0; }
+.input-row input { width: 0; }
+.eye {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  min-height: 48px;
+  border: 3px solid var(--ink);
+  border-left: 0;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+}
+.eye[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+.err { width: 100%; color: var(--red); font-weight: 700; }
+.err:empty { display: none; }
+.link {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#auth.swap { animation: auth-swap 180ms ease; }
+@keyframes auth-swap { from { opacity: 0; transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { #auth.swap { animation: none; } }
+
 </style>
 </head>
 <body>
@@ -307,10 +358,44 @@ header .wordmark:active { transform: scale(1.02); text-shadow: 2px 2px 0 var(--i
   </ul>
 </main>
 
-<dialog id="modal" aria-labelledby="modal-title">
-  <h2 id="modal-title"></h2>
-  <p>This is a placeholder. Accounts aren’t connected in this preview.</p>
-  <form method="dialog"><button class="btn btn-primary">Close</button></form>
+<dialog id="modal" aria-labelledby="auth-title">
+  <form id="auth" novalidate>
+    <h2 id="auth-title" tabindex="-1">Sign in</h2>
+    <p id="auth-msg" role="alert" aria-live="polite"></p>
+    <div class="field" data-f="username">
+      <label for="username">Username</label>
+      <input id="username" autocomplete="nickname" maxlength="20">
+      <p class="err" id="username-err"></p>
+    </div>
+    <div class="field" data-f="email">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email">
+      <p class="err" id="email-err"></p>
+    </div>
+    <div class="field" data-f="password">
+      <label for="password">Password</label>
+      <div class="input-row">
+        <input id="password" type="password" autocomplete="current-password">
+        <button class="eye" type="button" data-eye="password" aria-label="Show password" aria-pressed="false">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <p class="err" id="password-err"></p>
+    </div>
+    <div class="field" data-f="confirm">
+      <label for="confirm">Confirm password</label>
+      <div class="input-row">
+        <input id="confirm" type="password" autocomplete="new-password">
+        <button class="eye" type="button" data-eye="confirm" aria-label="Show confirm password" aria-pressed="false">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <p class="err" id="confirm-err"></p>
+    </div>
+    <button class="btn btn-primary" id="submit" type="submit">Enter</button>
+    <button class="link" type="button" id="switch">New here? Sign up</button>
+    <button class="link" type="button" id="close">Close</button>
+  </form>
 </dialog>
 
 <script>
@@ -338,18 +423,9 @@ header .wordmark:active { transform: scale(1.02); text-shadow: 2px 2px 0 var(--i
     }
   }
 
-  const modal = document.getElementById('modal');
   const status = document.getElementById('status');
   document.querySelector('.tag').addEventListener('click', () => {
     status.textContent = 'Preview v0.1.3: uploads aren’t open yet.';
-  });
-  document.querySelectorAll('[data-mode]').forEach(button => {
-    button.addEventListener('click', () => {
-      const mode = button.dataset.mode;
-      document.getElementById('modal-title').textContent = mode;
-      status.textContent = mode + ' selected. You’re still browsing as a guest.';
-      modal.showModal();
-    });
   });
 })();
 </script>
@@ -364,6 +440,223 @@ header .wordmark:active { transform: scale(1.02); text-shadow: 2px 2px 0 var(--i
     card.addEventListener('focusin', raise);
   });
 }
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+(() => {
+  const SUPABASE_URL = 'https://olmieqxqjxvjfapclgpm.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_1Pm56FzgA4r9XfQw3R_qhA_rioqdAtZ';
+  const client = window.supabase && SUPABASE_URL.startsWith('https://') &&
+    SUPABASE_KEY.startsWith('sb_publishable_')
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
+
+  const $ = id => document.getElementById(id);
+  const modal = $('modal');
+  const form = $('auth');
+  const message = $('auth-msg');
+  const submit = $('submit');
+  const names = ['username', 'email', 'password', 'confirm'];
+  const views = {
+    name:   { title: 'Create account', fields: ['username'], action: 'Next', switchText: 'Have an account? Sign in' },
+    create: { title: 'Set up login', fields: ['email', 'password', 'confirm'], action: 'Create account', switchText: 'Back' },
+    signin: { title: 'Sign in', fields: ['email', 'password'], action: 'Enter', switchText: 'New here? Sign up' },
+    done:   { title: '', fields: [], action: 'Done', switchText: '' }
+  };
+  let view = 'signin';
+  let busy = false;
+
+  document.querySelectorAll('[data-eye]').forEach(button => {
+    button.addEventListener('click', () => {
+      const input = $(button.dataset.eye);
+      const visible = input.type === 'password';
+      input.type = visible ? 'text' : 'password';
+      button.setAttribute('aria-pressed', String(visible));
+      button.setAttribute('aria-label', (visible ? 'Hide ' : 'Show ') +
+        (input.id === 'confirm' ? 'confirm password' : 'password'));
+    });
+  });
+
+  function clearErrors() {
+    names.forEach(name => {
+      $(name + '-err').textContent = '';
+      $(name).removeAttribute('aria-invalid');
+    });
+  }
+
+  function show(next, title, text) {
+    view = next;
+    const config = views[next];
+    $('auth-title').textContent = title || config.title;
+    names.forEach(name => {
+      $(name).parentElement.hidden = !config.fields.includes(name);
+      $(name + '-err').textContent = '';
+      $(name).removeAttribute('aria-invalid');
+    });
+    $('password').autocomplete = next === 'signin' ? 'current-password' : 'new-password';
+    submit.textContent = config.action;
+    $('switch').textContent = config.switchText;
+    $('switch').hidden = !config.switchText;
+    message.textContent = text || '';
+    form.classList.remove('swap');
+    void form.offsetWidth;
+    form.classList.add('swap');
+    (config.fields.length ? $(config.fields[0]) : $('auth-title')).focus();
+  }
+
+  function open(next) {
+    form.reset();
+    clearErrors();
+    ['password', 'confirm'].forEach(name => {
+      $(name).type = 'password';
+      const eye = document.querySelector('[data-eye="' + name + '"]');
+      eye.setAttribute('aria-pressed', 'false');
+      eye.setAttribute('aria-label', 'Show ' + (name === 'confirm' ? 'confirm password' : 'password'));
+    });
+    message.textContent = '';
+    if (!modal.open) modal.showModal();
+    show(next);
+  }
+
+  function validate() {
+    let first = null;
+    views[view].fields.forEach(name => {
+      const input = $(name);
+      const value = input.value;
+      let error = '';
+      if (!value.trim()) error = 'This field is required.';
+      else if (name === 'username' && !/^[A-Za-z0-9_]{3,20}$/.test(value.trim()))
+        error = 'Use 3–20 letters, numbers or underscores.';
+      else if (name === 'email' && !input.validity.valid)
+        error = 'Enter a valid email address.';
+      else if (name === 'password' && view === 'create' && value.length < 8)
+        error = 'Use at least 8 characters.';
+      else if (name === 'confirm' && value !== $('password').value)
+        error = 'Passwords do not match.';
+      $(name + '-err').textContent = error;
+      if (error) {
+        input.setAttribute('aria-invalid', 'true');
+        if (!first) first = input;
+      } else input.removeAttribute('aria-invalid');
+    });
+    if (first) first.focus();
+    return !first;
+  }
+
+  function explain(error) {
+    const known = {
+      invalid_credentials: 'Wrong email or password.',
+      email_not_confirmed: 'Confirm your email first, then sign in.',
+      user_already_exists: 'That email may already have an account. Try signing in.',
+      over_email_send_rate_limit: 'Too many emails sent. Wait a while and try again.',
+      weak_password: 'Choose a stronger password.'
+    };
+    if (error && known[error.code]) return known[error.code];
+    if (error && error.status === 0) return 'Cannot reach Supabase. Check your connection.';
+    return error && error.message ? error.message : 'Something went wrong. Please try again.';
+  }
+
+  const usernameOf = user => user && user.user_metadata && user.user_metadata.username
+    ? user.user_metadata.username : 'there';
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy) return;
+    if (view === 'done') { modal.close(); return; }
+    if (!validate()) return;
+    if (view === 'name') { show('create'); return; }
+    if (!client) { message.textContent = 'Authentication is not configured correctly.'; return; }
+
+    busy = true;
+    submit.disabled = true;
+    const oldLabel = views[view].action;
+    submit.textContent = 'Working…';
+    message.textContent = '';
+    try {
+      const email = $('email').value.trim();
+      const password = $('password').value;
+      let result;
+      if (view === 'signin') {
+        result = await client.auth.signInWithPassword({ email, password });
+      } else {
+        result = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { username: $('username').value.trim() },
+            emailRedirectTo: window.location.origin + window.location.pathname
+          }
+        });
+      }
+      if (result.error) throw result.error;
+      if (result.data.user && result.data.user.identities &&
+          result.data.user.identities.length === 0) {
+        message.textContent = 'That email may already have an account. Try signing in.';
+        return;
+      }
+      if (result.data.session) {
+        show('done', 'Welcome, ' + usernameOf(result.data.user));
+      } else {
+        show('done', 'Check your email', 'Open the confirmation link to finish creating your account.');
+      }
+    } catch (error) {
+      message.textContent = explain(error);
+    } finally {
+      busy = false;
+      submit.disabled = false;
+      if (view !== 'done') submit.textContent = views[view].action || oldLabel;
+    }
+  });
+
+  $('switch').addEventListener('click', () => {
+    if (view === 'name') show('signin');
+    else if (view === 'create') show('name');
+    else if (view === 'signin') show('name');
+  });
+  $('close').addEventListener('click', () => modal.close());
+  modal.addEventListener('close', () => {
+    form.reset();
+    clearErrors();
+    message.textContent = '';
+    view = 'signin';
+  });
+
+  const accountButtons = document.querySelectorAll('[data-mode]');
+  const signOut = document.createElement('button');
+  signOut.type = 'button';
+  signOut.className = 'btn';
+  signOut.textContent = 'Sign out';
+  signOut.hidden = true;
+  document.querySelector('header nav').append(signOut);
+
+  accountButtons.forEach(button => {
+    button.addEventListener('click', () => open(button.dataset.mode === 'Sign in' ? 'signin' : 'name'));
+  });
+  signOut.addEventListener('click', async () => {
+    if (!client) return;
+    signOut.disabled = true;
+    const { error } = await client.auth.signOut();
+    signOut.disabled = false;
+    if (error) message.textContent = explain(error);
+  });
+
+  if (!client) {
+    message.textContent = 'Authentication is unavailable. Check the Supabase client setup.';
+    return;
+  }
+  client.auth.onAuthStateChange((event, session) => {
+    accountButtons.forEach(button => { button.hidden = !!session; });
+    signOut.hidden = !session;
+    status.textContent = session
+      ? 'Signed in as ' + usernameOf(session.user) + '.'
+      : 'You’re browsing as a guest.';
+    if (event === 'SIGNED_IN' && session && !modal.open) {
+      open('signin');
+      show('done', 'Welcome, ' + usernameOf(session.user));
+    }
+  });
+})();
 </script>
 </body>
 </html>
