@@ -490,7 +490,7 @@ header .wordmark:active { transform: scale(1.02); text-shadow: 2px 2px 0 var(--i
     const config = views[next];
     $('auth-title').textContent = title || config.title;
     names.forEach(name => {
-      $(name).parentElement.hidden = !config.fields.includes(name);
+      $(name).closest('.field').hidden = !config.fields.includes(name);
       $(name + '-err').textContent = '';
       $(name).removeAttribute('aria-invalid');
     });
